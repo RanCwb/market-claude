@@ -1,0 +1,504 @@
+// AchouAqui - Multi-tenant SaaS Marketplace
+// Prisma Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum UserRole {
+  SUPER_ADMIN
+  STORE_OWNER
+  STORE_STAFF
+  CUSTOMER
+}
+
+enum StoreStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  OUT_OF_STOCK
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+  REJECTED
+}
+
+enum NotificationType {
+  ORDER
+  CHAT
+  REVIEW
+  PROMOTION
+  SYSTEM
+}
+
+// ============================================================
+// USER
+// ============================================================
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  password     String
+  role         UserRole @default(CUSTOMER)
+  avatar       String?
+  phone        String?
+  isActive     Boolean  @default(true)
+  isVerified   Boolean  @default(false)
+  refreshToken String?
+
+  // Address
+  street       String?
+  number       String?
+  complement   String?
+  neighborhood String?
+  city         String?
+  state        String?
+  zipCode      String?
+  country      String?  @default("BR")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  ownedStore     Store?          @relation("StoreOwner")
+  storeUsers     StoreUser[]
+  conversations  Conversation[]  @relation("CustomerConversations")
+  messages       Message[]       @relation("SentMessages")
+  cart           Cart?
+  orders         Order[]         @relation("CustomerOrders")
+  reviews        Review[]
+  notifications  Notification[]
+  favorites      Favorite[]
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+// ============================================================
+// STORE
+// ============================================================
+
+model Store {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  description String?     @db.Text
+  logo        String?
+  banner      String?
+  status      StoreStatus @default(PENDING)
+  phone       String?
+  email       String?
+  website     String?
+
+  // Address
+  street       String?
+  number       String?
+  complement   String?
+  neighborhood String?
+  city         String?
+  state        String?
+  zipCode      String?
+  country      String?     @default("BR")
+
+  // Stats
+  rating       Float       @default(0)
+  totalReviews Int         @default(0)
+  totalSales   Int         @default(0)
+
+  ownerId String @unique
+  owner   User   @relation("StoreOwner", fields: [ownerId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  storeUsers    StoreUser[]
+  products      Product[]
+  posts         Post[]
+  conversations Conversation[]
+  orders        Order[]        @relation("StoreOrders")
+
+  @@index([slug])
+  @@index([status])
+  @@map("stores")
+}
+
+// ============================================================
+// STORE USER (Team Members)
+// ============================================================
+
+model StoreUser {
+  id      String   @id @default(cuid())
+  storeId String
+  userId  String
+  role    UserRole @default(STORE_STAFF)
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([storeId, userId])
+  @@map("store_users")
+}
+
+// ============================================================
+// CATEGORY
+// ============================================================
+
+model Category {
+  id       String  @id @default(cuid())
+  name     String
+  slug     String  @unique
+  icon     String?
+  image    String?
+  parentId String?
+  order    Int     @default(0)
+  isActive Boolean @default(true)
+
+  parent   Category?  @relation("CategoryParent", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryParent")
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slug])
+  @@index([parentId])
+  @@map("categories")
+}
+
+// ============================================================
+// PRODUCT
+// ============================================================
+
+model Product {
+  id           String        @id @default(cuid())
+  name         String
+  slug         String
+  description  String?       @db.Text
+  price        Decimal       @db.Decimal(10, 2)
+  comparePrice Decimal?      @db.Decimal(10, 2)
+  stock        Int           @default(0)
+  sku          String?
+  status       ProductStatus @default(DRAFT)
+  featured     Boolean       @default(false)
+
+  // Stats
+  rating       Float         @default(0)
+  totalReviews Int           @default(0)
+  totalSales   Int           @default(0)
+
+  storeId    String
+  categoryId String
+
+  store    Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  images     ProductImage[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+  reviews    Review[]
+  favorites  Favorite[]
+
+  @@unique([storeId, slug])
+  @@index([storeId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([featured])
+  @@map("products")
+}
+
+// ============================================================
+// PRODUCT IMAGE
+// ============================================================
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  url       String
+  alt       String?
+  isPrimary Boolean @default(false)
+  order     Int     @default(0)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+// ============================================================
+// POST (Store Blog/Promotions)
+// ============================================================
+
+model Post {
+  id      String     @id @default(cuid())
+  title   String
+  slug    String
+  content String     @db.Text
+  image   String?
+  status  PostStatus @default(DRAFT)
+
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([storeId, slug])
+  @@index([storeId])
+  @@index([status])
+  @@map("posts")
+}
+
+// ============================================================
+// CONVERSATION
+// ============================================================
+
+model Conversation {
+  id         String   @id @default(cuid())
+  customerId String
+  storeId    String
+  isArchived Boolean  @default(false)
+
+  customer User  @relation("CustomerConversations", fields: [customerId], references: [id])
+  store    Store @relation(fields: [storeId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  messages Message[]
+
+  @@unique([customerId, storeId])
+  @@index([customerId])
+  @@index([storeId])
+  @@map("conversations")
+}
+
+// ============================================================
+// MESSAGE
+// ============================================================
+
+model Message {
+  id             String  @id @default(cuid())
+  content        String  @db.Text
+  isRead         Boolean @default(false)
+
+  conversationId String
+  senderId       String
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("SentMessages", fields: [senderId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@map("messages")
+}
+
+// ============================================================
+// CART
+// ============================================================
+
+model Cart {
+  id         String @id @default(cuid())
+  customerId String @unique
+
+  customer User @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  items CartItem[]
+
+  @@map("carts")
+}
+
+// ============================================================
+// CART ITEM
+// ============================================================
+
+model CartItem {
+  id        String @id @default(cuid())
+  quantity  Int    @default(1)
+
+  cartId    String
+  productId String
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([cartId, productId])
+  @@index([cartId])
+  @@map("cart_items")
+}
+
+// ============================================================
+// ORDER
+// ============================================================
+
+model Order {
+  id     String      @id @default(cuid())
+  status OrderStatus @default(PENDING)
+  total  Decimal     @db.Decimal(10, 2)
+  notes  String?
+
+  // Shipping address snapshot
+  shippingStreet       String?
+  shippingNumber       String?
+  shippingComplement   String?
+  shippingNeighborhood String?
+  shippingCity         String?
+  shippingState        String?
+  shippingZipCode      String?
+  shippingCountry      String?
+
+  customerId String
+  storeId    String
+
+  customer User  @relation("CustomerOrders", fields: [customerId], references: [id])
+  store    Store @relation("StoreOrders", fields: [storeId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  items OrderItem[]
+
+  @@index([customerId])
+  @@index([storeId])
+  @@index([status])
+  @@map("orders")
+}
+
+// ============================================================
+// ORDER ITEM
+// ============================================================
+
+model OrderItem {
+  id       String  @id @default(cuid())
+  quantity Int
+  price    Decimal @db.Decimal(10, 2)
+
+  // Product snapshot
+  productName  String
+  productImage String?
+
+  orderId   String
+  productId String
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+// ============================================================
+// REVIEW
+// ============================================================
+
+model Review {
+  id      String  @id @default(cuid())
+  rating  Int
+  comment String? @db.Text
+
+  customerId String
+  productId  String
+
+  customer User    @relation(fields: [customerId], references: [id])
+  product  Product @relation(fields: [productId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([customerId, productId])
+  @@index([productId])
+  @@map("reviews")
+}
+
+// ============================================================
+// NOTIFICATION
+// ============================================================
+
+model Notification {
+  id      String           @id @default(cuid())
+  type    NotificationType
+  title   String
+  message String
+  isRead  Boolean          @default(false)
+  data    Json?
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+  @@map("notifications")
+}
+
+// ============================================================
+// FAVORITE
+// ============================================================
+
+model Favorite {
+  id         String @id @default(cuid())
+  customerId String
+  productId  String
+
+  customer User    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product @relation(fields: [productId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([customerId, productId])
+  @@index([customerId])
+  @@map("favorites")
+}
