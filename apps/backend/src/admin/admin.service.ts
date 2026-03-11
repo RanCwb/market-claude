@@ -5,11 +5,27 @@ import { PrismaService } from '../prisma/prisma.service';
 export class AdminService {
   constructor(private prisma: PrismaService) {}
 
+  private buildDayBuckets(days: number): { label: string; date: Date }[] {
+    const buckets: { label: string; date: Date }[] = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      d.setHours(0, 0, 0, 0);
+      buckets.push({ label: `${d.getDate()}/${d.getMonth() + 1}`, date: new Date(d) });
+    }
+    return buckets;
+  }
+
   async getPlatformStats() {
+    const since30 = new Date();
+    since30.setDate(since30.getDate() - 29);
+    since30.setHours(0, 0, 0, 0);
+
     const [
       totalUsers, totalStores, totalProducts, totalOrders,
       activeStores, pendingStores, totalRevenue,
       recentOrders, recentUsers,
+      ordersRaw, usersRaw, suspendedStores,
     ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.store.count(),
@@ -34,7 +50,32 @@ export class AdminService {
         orderBy: { createdAt: 'desc' },
         select: { id: true, name: true, email: true, role: true, createdAt: true },
       }),
+      this.prisma.order.findMany({
+        where: { createdAt: { gte: since30 } },
+        select: { createdAt: true, total: true, status: true },
+      }),
+      this.prisma.user.findMany({
+        where: { createdAt: { gte: since30 } },
+        select: { createdAt: true },
+      }),
+      this.prisma.store.count({ where: { status: 'SUSPENDED' } }),
     ]);
+
+    // Build 30-day time series
+    const buckets = this.buildDayBuckets(30);
+    const ordersByDay = buckets.map(({ label, date }) => {
+      const next = new Date(date); next.setDate(next.getDate() + 1);
+      const dayOrders = ordersRaw.filter((o) => o.createdAt >= date && o.createdAt < next);
+      const revenue = dayOrders
+        .filter((o) => ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(o.status))
+        .reduce((sum, o) => sum + Number(o.total), 0);
+      return { day: label, pedidos: dayOrders.length, receita: revenue };
+    });
+
+    const usersByDay = buckets.map(({ label, date }) => {
+      const next = new Date(date); next.setDate(next.getDate() + 1);
+      return { day: label, usuarios: usersRaw.filter((u) => u.createdAt >= date && u.createdAt < next).length };
+    });
 
     return {
       stats: {
@@ -45,6 +86,15 @@ export class AdminService {
         activeStores,
         pendingStores,
         totalRevenue: totalRevenue._sum.total || 0,
+      },
+      charts: {
+        ordersByDay,
+        usersByDay,
+        storesByStatus: [
+          { name: 'Ativas', value: activeStores, color: '#16a34a' },
+          { name: 'Pendentes', value: pendingStores, color: '#ea580c' },
+          { name: 'Suspensas', value: suspendedStores, color: '#dc2626' },
+        ],
       },
       recentOrders,
       recentUsers,
@@ -137,6 +187,61 @@ export class AdminService {
       where: { id: postId },
       data: { status: status as any },
     });
+  }
+
+  async getAllReviews(page = 1, limit = 20, search?: string) {
+    const p = Number(page) || 1;
+    const l = Number(limit) || 20;
+    const skip = (p - 1) * l;
+    const where: any = search
+      ? {
+          OR: [
+            { product: { name: { contains: search, mode: 'insensitive' } } },
+            { customer: { name: { contains: search, mode: 'insensitive' } } },
+          ],
+        }
+      : {};
+
+    const [reviews, total] = await Promise.all([
+      this.prisma.review.findMany({
+        where,
+        skip,
+        take: l,
+        include: {
+          customer: { select: { id: true, name: true, email: true } },
+          product: {
+            select: {
+              id: true, name: true, slug: true,
+              store: { select: { id: true, name: true, slug: true } },
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.review.count({ where }),
+    ]);
+
+    return { data: reviews, total, page: p, limit: l, totalPages: Math.ceil(total / l) };
+  }
+
+  async deleteReview(reviewId: string) {
+    const review = await this.prisma.review.findUnique({ where: { id: reviewId } });
+    if (!review) throw new NotFoundException('Review not found');
+
+    await this.prisma.review.delete({ where: { id: reviewId } });
+
+    const stats = await this.prisma.review.aggregate({
+      where: { productId: review.productId },
+      _avg: { rating: true },
+      _count: true,
+    });
+
+    await this.prisma.product.update({
+      where: { id: review.productId },
+      data: { rating: stats._avg.rating ?? 0, totalReviews: stats._count },
+    });
+
+    return { message: 'Review deleted' };
   }
 
   async getAllPosts(page = 1, limit = 20, status?: string) {

@@ -82,7 +82,7 @@ export default function CheckoutPage() {
               {items.map((item) => (
                 <div key={item.id} className="flex justify-between text-sm">
                   <span className="text-gray-600 line-clamp-1 flex-1 mr-2">{item.product.name} × {item.quantity}</span>
-                  <span className="font-medium">{formatCurrency(item.product.price * item.quantity)}</span>
+                  <span className="font-medium">{formatCurrency(Number(item.product.price) * item.quantity)}</span>
                 </div>
               ))}
               <div className="border-t pt-3 flex justify-between font-bold">

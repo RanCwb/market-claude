@@ -29,7 +29,7 @@ export function LatestPosts() {
           <div className="bg-white rounded-xl border border-gray-100 overflow-hidden hover:shadow-md transition-shadow">
             {post.image && (
               <div className="relative h-40">
-                <Image src={getImageUrl(post.image)} alt={post.title} fill className="object-cover" />
+                <Image src={getImageUrl(post.image)} alt={post.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="object-cover" />
               </div>
             )}
             <div className="p-5">
@@ -37,7 +37,9 @@ export function LatestPosts() {
                 <span className="text-xs font-medium text-primary-600 bg-primary-50 px-2 py-0.5 rounded-full">
                   {post.store.name}
                 </span>
-                <span className="text-xs text-gray-400">{formatRelativeTime(post.publishedAt)}</span>
+                <span className="text-xs text-gray-400">
+                  {formatRelativeTime(post.publishedAt ?? post.createdAt)}
+                </span>
               </div>
               <h3 className="font-semibold text-gray-900 line-clamp-2">{post.title}</h3>
               <p className="text-sm text-gray-500 mt-1 line-clamp-2">{post.content}</p>

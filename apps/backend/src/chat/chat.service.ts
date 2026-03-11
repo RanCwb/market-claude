@@ -59,6 +59,28 @@ export class ChatService {
     });
   }
 
+  async getConversationById(conversationId: string, userId: string) {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: {
+        store: { select: { id: true, name: true, slug: true, logo: true } },
+        customer: { select: { id: true, name: true, avatar: true } },
+      },
+    });
+
+    if (!conversation) throw new NotFoundException('Conversation not found');
+
+    // Verifica se o usuário tem acesso
+    if (conversation.customerId !== userId) {
+      const store = await this.prisma.store.findFirst({
+        where: { id: conversation.storeId, OR: [{ ownerId: userId }, { storeUsers: { some: { userId } } }] },
+      });
+      if (!store) throw new ForbiddenException('Access denied');
+    }
+
+    return conversation;
+  }
+
   async getMessages(conversationId: string, userId: string, page = 1, limit = 50) {
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: conversationId },

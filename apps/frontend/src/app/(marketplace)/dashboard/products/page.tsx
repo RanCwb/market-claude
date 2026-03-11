@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { useAuthStore } from '@/store/auth.store';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,10 +12,19 @@ import { Plus, Edit, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { getImageUrl } from '@/lib/utils';
 import toast from 'react-hot-toast';
+import { ProductFormModal } from '@/components/dashboard/ProductFormModal';
+
+const STATUS_VARIANTS: Record<string, any> = {
+  ACTIVE: 'success', INACTIVE: 'outline', DRAFT: 'warning', OUT_OF_STOCK: 'destructive',
+};
+const STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Ativo', INACTIVE: 'Inativo', DRAFT: 'Rascunho', OUT_OF_STOCK: 'Sem estoque',
+};
 
 export default function ProductsManagePage() {
-  const { user } = useAuthStore();
   const queryClient = useQueryClient();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<any>(null);
 
   const { data: store } = useQuery({
     queryKey: ['my-store'],
@@ -37,18 +45,26 @@ export default function ProductsManagePage() {
     },
   });
 
-  const STATUS_VARIANTS: Record<string, any> = {
-    ACTIVE: 'success', INACTIVE: 'outline', DRAFT: 'warning', OUT_OF_STOCK: 'destructive',
+  const openCreate = () => {
+    setEditingProduct(null);
+    setModalOpen(true);
   };
-  const STATUS_LABELS: Record<string, string> = {
-    ACTIVE: 'Ativo', INACTIVE: 'Inativo', DRAFT: 'Rascunho', OUT_OF_STOCK: 'Sem estoque',
+
+  const openEdit = (product: any) => {
+    setEditingProduct(product);
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditingProduct(null);
   };
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Meus Produtos</h1>
-        <Button size="sm" onClick={() => toast('Em breve: formulário de produto')}>
+        <Button size="sm" onClick={openCreate}>
           <Plus className="h-4 w-4 mr-2" /> Novo Produto
         </Button>
       </div>
@@ -78,7 +94,7 @@ export default function ProductsManagePage() {
                   <p className="text-lg font-bold text-primary-600 mt-1">{formatCurrency(Number(product.price))}</p>
                   <p className="text-sm text-gray-500">Estoque: {product.stock}</p>
                   <div className="flex gap-2 mt-3">
-                    <Button size="sm" variant="outline" className="flex-1" onClick={() => toast('Em breve: editar produto')}>
+                    <Button size="sm" variant="outline" className="flex-1" onClick={() => openEdit(product)}>
                       <Edit className="h-3.5 w-3.5 mr-1.5" /> Editar
                     </Button>
                     <Button size="sm" variant="destructive" onClick={() => deleteProduct(product.id)}>
@@ -91,10 +107,20 @@ export default function ProductsManagePage() {
           ))}
           {!data?.data?.length && (
             <div className="col-span-3 text-center py-12 text-gray-400">
-              Você ainda não tem produtos. Crie o primeiro!
+              <p className="mb-4">Você ainda não tem produtos.</p>
+              <Button onClick={openCreate}>
+                <Plus className="h-4 w-4 mr-2" /> Criar primeiro produto
+              </Button>
             </div>
           )}
         </div>
+      )}
+
+      {modalOpen && (
+        <ProductFormModal
+          product={editingProduct}
+          onClose={closeModal}
+        />
       )}
     </div>
   );

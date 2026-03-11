@@ -16,8 +16,13 @@ export class PostsController {
   @Public()
   @Get()
   @ApiOperation({ summary: 'Get all published posts' })
-  findAll(@Query('page') page: number, @Query('search') search: string) {
-    return this.postsService.findAll(page, 20, search);
+  findAll(
+    @Query('page') page: number,
+    @Query('limit') limit: number,
+    @Query('search') search: string,
+    @Query('storeId') storeId: string,
+  ) {
+    return this.postsService.findAll(page, limit || 20, search, storeId);
   }
 
   @Public()

@@ -49,8 +49,8 @@ export class ProductsController {
   @Roles('STORE_OWNER', 'STORE_STAFF')
   @Patch(':id')
   @ApiOperation({ summary: 'Update a product' })
-  update(@CurrentUser('id') userId: string, @Param('id') id: string, @Body() dto: UpdateProductDto) {
-    return this.productsService.update(userId, id, dto);
+  update(@CurrentUser('id') userId: string, @Param('id') id: string, @Body() body: any) {
+    return this.productsService.update(userId, id, body);
   }
 
   @ApiBearerAuth()

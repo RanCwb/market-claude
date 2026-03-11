@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Param, Query, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Delete, Param, Query, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -59,5 +59,17 @@ export class AdminController {
   @ApiOperation({ summary: 'Moderate a post' })
   moderatePost(@Param('id') id: string, @Body() body: { status: string }) {
     return this.adminService.moderatePost(id, body.status);
+  }
+
+  @Get('reviews')
+  @ApiOperation({ summary: 'Get all reviews' })
+  getReviews(@Query('page') page: number, @Query('search') search: string) {
+    return this.adminService.getAllReviews(page, 20, search);
+  }
+
+  @Delete('reviews/:id')
+  @ApiOperation({ summary: 'Delete a review' })
+  deleteReview(@Param('id') id: string) {
+    return this.adminService.deleteReview(id);
   }
 }

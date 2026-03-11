@@ -29,9 +29,10 @@ export function ProductCard({ product }: ProductCardProps) {
   const { isAuthenticated } = useAuthStore();
 
   const image = product.images.find((i) => i.isPrimary) || product.images[0];
-  const discount = product.comparePrice
-    ? Math.round(((product.comparePrice - product.price) / product.comparePrice) * 100)
-    : 0;
+  const price = Number(product.price);
+  const comparePrice = product.comparePrice ? Number(product.comparePrice) : null;
+  const discount = comparePrice ? Math.round(((comparePrice - price) / comparePrice) * 100) : 0;
+  const storeSlug = product.store?.slug ?? '';
 
   return (
     <div className="product-card group relative">
@@ -45,7 +46,7 @@ export function ProductCard({ product }: ProductCardProps) {
       )}
 
       {/* Product image */}
-      <Link href={`/product/${product.store.slug}/${product.slug}`}>
+      <Link href={`/product/${storeSlug}/${product.slug}`}>
         <div className="relative overflow-hidden aspect-square bg-gray-50">
           <Image
             src={getImageUrl(image?.url)}
@@ -59,12 +60,14 @@ export function ProductCard({ product }: ProductCardProps) {
 
       <div className="p-4">
         {/* Store name */}
-        <Link href={`/store/${product.store.slug}`} className="text-xs text-gray-500 hover:text-primary-600 transition-colors">
-          {product.store.name}
-        </Link>
+        {product.store && (
+          <Link href={`/store/${storeSlug}`} className="text-xs text-gray-500 hover:text-primary-600 transition-colors">
+            {product.store.name}
+          </Link>
+        )}
 
         {/* Product name */}
-        <Link href={`/product/${product.store.slug}/${product.slug}`}>
+        <Link href={`/product/${storeSlug}/${product.slug}`}>
           <h3 className="font-medium text-gray-900 text-sm mt-1 line-clamp-2 hover:text-primary-600 transition-colors">
             {product.name}
           </h3>
@@ -74,7 +77,7 @@ export function ProductCard({ product }: ProductCardProps) {
         {product.totalReviews > 0 && (
           <div className="flex items-center gap-1 mt-1">
             <Star className="h-3 w-3 fill-accent-500 text-accent-500" />
-            <span className="text-xs text-gray-600 font-medium">{product.rating.toFixed(1)}</span>
+            <span className="text-xs text-gray-600 font-medium">{Number(product.rating).toFixed(1)}</span>
             <span className="text-xs text-gray-400">({product.totalReviews})</span>
           </div>
         )}
@@ -82,9 +85,9 @@ export function ProductCard({ product }: ProductCardProps) {
         {/* Price */}
         <div className="mt-2">
           <div className="flex items-center gap-2">
-            <span className="text-lg font-bold text-gray-900">{formatCurrency(product.price)}</span>
-            {product.comparePrice && (
-              <span className="text-sm text-gray-400 line-through">{formatCurrency(product.comparePrice)}</span>
+            <span className="text-lg font-bold text-gray-900">{formatCurrency(price)}</span>
+            {comparePrice && (
+              <span className="text-sm text-gray-400 line-through">{formatCurrency(comparePrice)}</span>
             )}
           </div>
         </div>

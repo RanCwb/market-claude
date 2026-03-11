@@ -23,6 +23,12 @@ export class ChatController {
     return this.chatService.getOrCreateConversation(userId, body.storeId);
   }
 
+  @Get('conversations/:id')
+  @ApiOperation({ summary: 'Get a single conversation with details' })
+  getConversation(@Param('id') id: string, @CurrentUser('id') userId: string) {
+    return this.chatService.getConversationById(id, userId);
+  }
+
   @Get('conversations/:id/messages')
   @ApiOperation({ summary: 'Get messages in a conversation' })
   getMessages(

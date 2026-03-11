@@ -76,7 +76,7 @@ export default function CartPage() {
                   {item.product.name}
                 </Link>
                 <p className="text-sm text-gray-500">{item.product.store?.name}</p>
-                <p className="font-bold text-primary-600 mt-1">{formatCurrency(item.product.price)}</p>
+                <p className="font-bold text-primary-600 mt-1">{formatCurrency(Number(item.product.price))}</p>
               </div>
 
               <div className="flex flex-col items-end gap-3">

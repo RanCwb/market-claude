@@ -130,7 +130,7 @@ export class ProductsService {
     return this.findById(product.id);
   }
 
-  async update(userId: string, productId: string, dto: UpdateProductDto) {
+  async update(userId: string, productId: string, dto: any) {
     const store = await this.prisma.store.findUnique({ where: { ownerId: userId } });
     const product = await this.prisma.product.findUnique({ where: { id: productId } });
 
@@ -139,7 +139,7 @@ export class ProductsService {
 
     const { images, ...updateData } = dto;
 
-    return this.prisma.product.update({
+    await this.prisma.product.update({
       where: { id: productId },
       data: {
         ...(updateData.name && { name: updateData.name }),
@@ -152,8 +152,23 @@ export class ProductsService {
         ...(updateData.featured !== undefined && { featured: updateData.featured }),
         ...(updateData.categoryId && { category: { connect: { id: updateData.categoryId } } }),
       },
-      include: { images: true },
     });
+
+    if (images !== undefined) {
+      await this.prisma.productImage.deleteMany({ where: { productId } });
+      if (images.length) {
+        await this.prisma.productImage.createMany({
+          data: images.map((url, index) => ({
+            url,
+            productId,
+            isPrimary: index === 0,
+            order: index,
+          })),
+        });
+      }
+    }
+
+    return this.findById(productId);
   }
 
   async delete(userId: string, productId: string) {

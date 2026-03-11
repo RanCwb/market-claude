@@ -6,10 +6,13 @@ import slugify from 'slugify';
 export class PostsService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll(page = 1, limit = 20, search?: string) {
-    const skip = (page - 1) * limit;
+  async findAll(page = 1, limit = 20, search?: string, storeId?: string) {
+    const p = Number(page) || 1;
+    const l = Number(limit) || 20;
+    const skip = (p - 1) * l;
     const where: any = {
-      status: 'PUBLISHED',
+      // When fetching for a specific store (dashboard), show all statuses; otherwise only PUBLISHED
+      ...(storeId ? { storeId } : { status: 'PUBLISHED' }),
       ...(search && { title: { contains: search, mode: 'insensitive' } }),
     };
 
@@ -17,14 +20,14 @@ export class PostsService {
       this.prisma.post.findMany({
         where,
         skip,
-        take: limit,
+        take: l,
         include: { store: { select: { id: true, name: true, slug: true, logo: true } } },
-        orderBy: { publishedAt: 'desc' },
+        orderBy: storeId ? { createdAt: 'desc' } : { publishedAt: 'desc' },
       }),
       this.prisma.post.count({ where }),
     ]);
 
-    return { data: posts, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { data: posts, total, page: p, limit: l, totalPages: Math.ceil(total / l) };
   }
 
   async findByStore(storeSlug: string, page = 1, limit = 10) {

@@ -5,9 +5,8 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
   LayoutDashboard, Users, Store, Package,
-  ShoppingBag, FileText,
+  ShoppingBag, FileText, Star,
 } from 'lucide-react';
-import { Header } from '@/components/layout/Header';
 import { useAuthStore } from '@/store/auth.store';
 import { cn } from '@/lib/utils';
 
@@ -18,6 +17,7 @@ const adminNav = [
   { href: '/admin/orders', icon: ShoppingBag, label: 'Pedidos' },
   { href: '/admin/products', icon: Package, label: 'Produtos' },
   { href: '/admin/posts', icon: FileText, label: 'Posts' },
+  { href: '/admin/reviews', icon: Star, label: 'Avaliações' },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -26,7 +26,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
 
   useEffect(() => {
-    // Aguarda o Zustand terminar de ler o localStorage antes de redirecionar
+    // Aguarda o Zustand terminar de ler o sessionStorage antes de redirecionar
     if (!_hasHydrated) return;
     if (!isAuthenticated || user?.role !== 'SUPER_ADMIN') {
       router.push('/login');
@@ -49,9 +49,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header />
       <div className="flex">
-        <aside className="w-64 bg-gray-900 min-h-[calc(100vh-64px)] fixed hidden lg:block">
+        <aside className="w-64 bg-gray-900 min-h-[calc(100vh-64px)] fixed top-16 hidden lg:block">
           <div className="p-4 border-b border-gray-700">
             <h2 className="text-white font-semibold text-sm">Admin Panel</h2>
             <p className="text-gray-400 text-xs">AchouAqui Platform</p>
@@ -81,4 +80,5 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </div>
     </div>
   );
+
 }

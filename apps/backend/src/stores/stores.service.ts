@@ -68,7 +68,11 @@ export class StoresService {
         products: {
           where: { status: 'ACTIVE' },
           take: 8,
-          include: { images: { where: { isPrimary: true }, take: 1 } },
+          include: {
+            images: { where: { isPrimary: true }, take: 1 },
+            store: { select: { id: true, name: true, slug: true } },
+            category: { select: { id: true, name: true, slug: true } },
+          },
           orderBy: { createdAt: 'desc' },
         },
         posts: {
@@ -141,11 +145,51 @@ export class StoresService {
     return { message: 'Team member removed' };
   }
 
+  async getStoreReviews(slug: string, page = 1, limit = 10) {
+    const store = await this.prisma.store.findUnique({ where: { slug } });
+    if (!store) throw new NotFoundException('Store not found');
+
+    const p = Number(page) || 1;
+    const l = Number(limit) || 10;
+    const skip = (p - 1) * l;
+
+    const [reviews, total] = await Promise.all([
+      this.prisma.review.findMany({
+        where: { product: { storeId: store.id } },
+        skip,
+        take: l,
+        include: {
+          customer: { select: { id: true, name: true, avatar: true } },
+          product: { select: { id: true, name: true, slug: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.review.count({ where: { product: { storeId: store.id } } }),
+    ]);
+
+    return { data: reviews, total, page: p, limit: l, totalPages: Math.ceil(total / l) };
+  }
+
+  private buildDayBuckets(days: number): { label: string; date: Date }[] {
+    const buckets: { label: string; date: Date }[] = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      d.setHours(0, 0, 0, 0);
+      buckets.push({ label: `${d.getDate()}/${d.getMonth() + 1}`, date: new Date(d) });
+    }
+    return buckets;
+  }
+
   async getDashboardStats(userId: string) {
     const store = await this.prisma.store.findUnique({ where: { ownerId: userId } });
     if (!store) throw new NotFoundException('Store not found');
 
-    const [totalProducts, totalOrders, totalRevenue, unreadMessages] = await Promise.all([
+    const since30 = new Date();
+    since30.setDate(since30.getDate() - 29);
+    since30.setHours(0, 0, 0, 0);
+
+    const [totalProducts, totalOrders, totalRevenue, unreadMessages, ordersRaw, topProducts] = await Promise.all([
       this.prisma.product.count({ where: { storeId: store.id } }),
       this.prisma.order.count({ where: { storeId: store.id } }),
       this.prisma.order.aggregate({
@@ -153,12 +197,42 @@ export class StoresService {
         _sum: { total: true },
       }),
       this.prisma.message.count({
-        where: {
-          isRead: false,
-          conversation: { storeId: store.id },
-        },
+        where: { isRead: false, conversation: { storeId: store.id } },
+      }),
+      this.prisma.order.findMany({
+        where: { storeId: store.id, createdAt: { gte: since30 } },
+        select: { createdAt: true, total: true, status: true },
+      }),
+      this.prisma.orderItem.groupBy({
+        by: ['productId'],
+        where: { order: { storeId: store.id } },
+        _sum: { quantity: true },
+        orderBy: { _sum: { quantity: 'desc' } },
+        take: 5,
       }),
     ]);
+
+    // Resolve product names for top products
+    const topProductIds = topProducts.map((p) => p.productId);
+    const productNames = await this.prisma.product.findMany({
+      where: { id: { in: topProductIds } },
+      select: { id: true, name: true, price: true },
+    });
+    const topProductsChart = topProducts.map((tp) => {
+      const p = productNames.find((n) => n.id === tp.productId);
+      return { name: p?.name ?? 'Produto', vendas: tp._sum.quantity ?? 0, preco: Number(p?.price ?? 0) };
+    });
+
+    // Build 30-day time series
+    const buckets = this.buildDayBuckets(30);
+    const ordersByDay = buckets.map(({ label, date }) => {
+      const next = new Date(date); next.setDate(next.getDate() + 1);
+      const dayOrders = ordersRaw.filter((o) => o.createdAt >= date && o.createdAt < next);
+      const revenue = dayOrders
+        .filter((o) => ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED'].includes(o.status))
+        .reduce((sum, o) => sum + Number(o.total), 0);
+      return { day: label, pedidos: dayOrders.length, receita: revenue };
+    });
 
     return {
       store,
@@ -168,6 +242,7 @@ export class StoresService {
         totalRevenue: totalRevenue._sum.total || 0,
         unreadMessages,
       },
+      charts: { ordersByDay, topProducts: topProductsChart },
     };
   }
 }

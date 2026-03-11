@@ -131,6 +131,10 @@ model Store {
   zipCode      String?
   country      String?     @default("BR")
 
+  // Branding
+  primaryColor String?
+  accentColor  String?
+
   // Stats
   rating       Float       @default(0)
   totalReviews Int         @default(0)

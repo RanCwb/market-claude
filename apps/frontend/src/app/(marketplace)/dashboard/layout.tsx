@@ -7,7 +7,6 @@ import {
   LayoutDashboard, Package, ShoppingBag, MessageCircle,
   FileText, Users, Settings, BarChart3, Store,
 } from 'lucide-react';
-import { Header } from '@/components/layout/Header';
 import { useAuthStore } from '@/store/auth.store';
 import { cn } from '@/lib/utils';
 
@@ -34,7 +33,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (!isAuthenticated) router.push('/login');
   }, [_hasHydrated, isAuthenticated, router]);
 
-  // Spinner enquanto lê o localStorage
+  // Spinner enquanto lê o sessionStorage
   if (!_hasHydrated) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -51,13 +50,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isStore = user?.role === 'STORE_OWNER' || user?.role === 'STORE_STAFF';
   const filteredNav = isStore
     ? navItems
-    : navItems.filter((n) => ['/dashboard/orders', '/dashboard/profile'].includes(n.href));
+    : navItems.filter((n) => ['/dashboard/orders', '/dashboard/chat', '/dashboard/profile'].includes(n.href));
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header />
       <div className="flex">
-        <aside className="w-64 bg-white border-r border-gray-200 min-h-[calc(100vh-64px)] fixed hidden lg:block">
+        <aside className="w-64 bg-white border-r border-gray-200 min-h-[calc(100vh-64px)] fixed top-16 hidden lg:block">
           <nav className="p-4 space-y-1">
             {filteredNav.map((item) => (
               <Link

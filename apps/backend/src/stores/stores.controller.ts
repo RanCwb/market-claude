@@ -24,6 +24,13 @@ export class StoresController {
   }
 
   @Public()
+  @Get(':slug/reviews')
+  @ApiOperation({ summary: 'Get store reviews' })
+  getStoreReviews(@Param('slug') slug: string, @Query('page') page: number, @Query('limit') limit: number) {
+    return this.storesService.getStoreReviews(slug, page, limit);
+  }
+
+  @Public()
   @Get(':slug')
   @ApiOperation({ summary: 'Get store by slug' })
   findBySlug(@Param('slug') slug: string) {
@@ -57,8 +64,8 @@ export class StoresController {
   @Roles('STORE_OWNER')
   @Patch()
   @ApiOperation({ summary: 'Update my store' })
-  update(@CurrentUser('id') userId: string, @Body() dto: UpdateStoreDto) {
-    return this.storesService.update(userId, dto);
+  update(@CurrentUser('id') userId: string, @Body() body: any) {
+    return this.storesService.update(userId, body);
   }
 
   @ApiBearerAuth()

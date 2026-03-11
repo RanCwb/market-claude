@@ -8,10 +8,10 @@ export const api = axios.create({
   withCredentials: false,
 });
 
-// Request interceptor - attach token
+// Request interceptor - lê token da sessionStorage (por aba)
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('accessToken');
+    const token = sessionStorage.getItem('accessToken');
     if (token) config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -26,16 +26,16 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
       if (typeof window !== 'undefined') {
-        const refreshToken = localStorage.getItem('refreshToken');
+        const refreshToken = sessionStorage.getItem('refreshToken');
         if (refreshToken) {
           try {
             const { data } = await axios.post(`${API_URL}/auth/refresh`, { refreshToken });
-            localStorage.setItem('accessToken', data.accessToken);
+            sessionStorage.setItem('accessToken', data.accessToken);
             originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
             return api(originalRequest);
           } catch {
-            localStorage.removeItem('accessToken');
-            localStorage.removeItem('refreshToken');
+            sessionStorage.removeItem('accessToken');
+            sessionStorage.removeItem('refreshToken');
             window.location.href = '/login';
           }
         } else {
